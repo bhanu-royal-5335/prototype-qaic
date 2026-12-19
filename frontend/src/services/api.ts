@@ -507,6 +507,51 @@ export async function executeUnifiedWorkflow(payload: UnifiedWorkflowRequest): P
   return res.json();
 }
 
+export async function runThreeParamQaoa(payload: {
+  parameters?: ChannelParameters;
+  layers?: number;
+  shots?: number;
+  final_shots?: number;
+  max_iterations?: number;
+  restarts?: number;
+  seed?: number;
+  cvar_alpha?: number;
+}): Promise<any> {
+  const res = await fetch(`${API_BASE_URL}/api/optimization/three-param-qaoa`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: '3-parameter QAOA request failed' }));
+    throw new Error(err.detail || '3-parameter QAOA request failed');
+  }
+  return res.json();
+}
+
+export async function runSyndromeDecode(payload: {
+  parameters?: ChannelParameters;
+  config_indices: [number, number, number];
+  num_blocks?: number;
+  layers?: number;
+  shots?: number;
+  final_shots?: number;
+  max_iterations?: number;
+  seed?: number;
+  skip_zero_syndrome?: boolean;
+}): Promise<any> {
+  const res = await fetch(`${API_BASE_URL}/api/optimization/syndrome-decode`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: 'Syndrome decoding request failed' }));
+    throw new Error(err.detail || 'Syndrome decoding request failed');
+  }
+  return res.json();
+}
+
 
 
 

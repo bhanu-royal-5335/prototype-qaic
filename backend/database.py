@@ -6,12 +6,22 @@ SQLite Database Layer for Scenarios, Simulations, and Comparisons
 import sqlite3
 import json
 import os
+import shutil
 from typing import List, Optional, Dict, Any
 from datetime import datetime, timezone
 from .models.schemas import ChannelParameters, ScenarioResponse, SimulationResult
 
 
-DB_PATH = os.path.join(os.path.dirname(__file__), "data", "quantum_sim.db")
+_SEED_DB_PATH = os.path.join(os.path.dirname(__file__), "data", "quantum_sim.db")
+if os.environ.get("VERCEL"):
+    DB_PATH = "/tmp/quantum_sim.db"
+    if not os.path.exists(DB_PATH) and os.path.isfile(_SEED_DB_PATH):
+        try:
+            shutil.copy2(_SEED_DB_PATH, DB_PATH)
+        except Exception:
+            pass
+else:
+    DB_PATH = _SEED_DB_PATH
 
 
 DEFAULT_SCENARIOS = [

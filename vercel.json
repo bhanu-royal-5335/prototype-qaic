@@ -1,0 +1,10 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "buildCommand": "cd frontend && npm ci && npm run build",
+  "functions": {
+    "api/index.py": {
+      "maxDuration": 60,
+      "excludeFiles": "{data/**,frontend/node_modules/**,frontend/src/**,frontend/public/**,frontend/quantum-updated-prototype/**,scripts/**,*.zip,docker-compose.yml,backend/tests/**,backend/data/qkd_ml_models.pkl}"
+    }
+  }
+}

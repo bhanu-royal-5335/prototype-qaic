@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Sidebar, PageId } from './components/Sidebar';
 import { Header } from './components/Header';
 import { DashboardPage } from './pages/DashboardPage';
+import { OverviewDashboardPage } from './pages/OverviewDashboardPage';
 import { ScenarioPage } from './pages/ScenarioPage';
 import { ParametersPage } from './pages/ParametersPage';
 import { ChannelPage } from './pages/ChannelPage';
@@ -68,7 +69,7 @@ const DEFAULT_PARAMETERS: ChannelParameters = {
 };
 
 export const App: React.FC = () => {
-  const [activePage, setActivePage] = useState<PageId>('dashboard');
+  const [activePage, setActivePage] = useState<PageId>('overview');
   const [appMode, setAppMode] = useState<'simple' | 'research'>('simple');
   const [simulationMode, setSimulationMode] = useState<'standard' | 'realistic'>('standard');
   const [scenarios, setScenarios] = useState<ScenarioResponse[]>([]);
@@ -283,7 +284,26 @@ export const App: React.FC = () => {
         {/* Dynamic Page Viewport */}
         <main className="flex-1 overflow-y-auto p-4 sm:p-6">
           <div className="max-w-7xl mx-auto">
-            <ErrorBoundary onReset={() => setActivePage('dashboard')}>
+            <ErrorBoundary onReset={() => setActivePage('overview')}>
+              {activePage === 'overview' && (
+                <OverviewDashboardPage
+                  parameters={parameters}
+                  currentResult={currentResult}
+                  realisticResult={realisticResult}
+                  recentSimulations={recentSimulations}
+                  scenarios={scenarios}
+                  groundStation={groundStation}
+                  isBackendConnected={isBackendConnected}
+                  isSimulating={isSimulating}
+                  onNavigate={setActivePage}
+                  onRunSimulation={() => {
+                    setActivePage('simulation');
+                    executeSimulation();
+                  }}
+                  onRunDemo={handleRunDemo}
+                />
+              )}
+
               {activePage === 'dashboard' && (
                 <DashboardPage
                   parameters={parameters}

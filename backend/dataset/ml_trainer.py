@@ -9,8 +9,13 @@ from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score, a
 
 from .processor import dataset_processor
 
-MODEL_CACHE_FILE = os.path.abspath(
+_REPO_MODEL_CACHE_FILE = os.path.abspath(
     os.path.join(os.path.dirname(__file__), '..', 'data', 'qkd_ml_models.pkl')
+)
+MODEL_CACHE_FILE = (
+    '/tmp/qkd_ml_models.pkl'
+    if os.environ.get('VERCEL') and not os.path.isfile(_REPO_MODEL_CACHE_FILE)
+    else _REPO_MODEL_CACHE_FILE
 )
 
 FEATURE_NAMES = [

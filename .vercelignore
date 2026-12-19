@@ -1,0 +1,12 @@
+.git
+*.zip
+data/
+frontend/node_modules/
+frontend/dist/
+frontend/quantum-updated-prototype/
+frontend/tsconfig.tsbuildinfo
+backend/tests/
+backend/data/qkd_ml_models.pkl
+**/__pycache__/
+*.pyc
+.pytest_cache/

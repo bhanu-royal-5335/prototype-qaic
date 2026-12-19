@@ -30,6 +30,7 @@ import {
 import { ChannelParameters, QaoaOptimizationResponse } from '../types/quantum';
 import { runQaoaOptimization } from '../services/api';
 import { PageId } from '../components/Sidebar';
+import { ThreeParamSyndromePanel } from '../components/ThreeParamSyndromePanel';
 
 interface Props {
   parameters: ChannelParameters;
@@ -683,6 +684,8 @@ export const OptimizationPage: React.FC<Props> = ({
           </div>
         </>
       )}
+
+      <ThreeParamSyndromePanel parameters={parameters} />
     </div>
   );
 };

@@ -1,6 +1,7 @@
 import React from 'react';
 import {
   Home,
+  LayoutDashboard,
   Rocket,
   BarChart3,
   Microscope,
@@ -19,6 +20,7 @@ import {
 } from 'lucide-react';
 
 export type PageId =
+  | 'overview'
   | 'dashboard'
   | 'workflow'
   | 'simulation'
@@ -51,7 +53,8 @@ export const Sidebar: React.FC<Props> = ({
 }) => {
   // Primary 7 Navigation Items as requested
   const primaryNavItems = [
-    { id: 'dashboard' as PageId, label: 'Dashboard', icon: Home, hint: 'Start' },
+    { id: 'overview' as PageId, label: 'Main Dashboard', icon: LayoutDashboard, hint: 'Overview' },
+    { id: 'dashboard' as PageId, label: 'Quick Launcher', icon: Home, hint: 'Start' },
     { id: 'workflow' as PageId, label: 'Final Workflow', icon: Workflow, hint: 'Unified' },
     { id: 'simulation' as PageId, label: 'Simulation', icon: Rocket, hint: 'Run' },
     { id: 'results' as PageId, label: 'Results', icon: BarChart3, hint: hasResults ? 'Ready' : undefined },
