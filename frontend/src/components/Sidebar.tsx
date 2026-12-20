@@ -18,6 +18,7 @@ import {
   Cpu,
   Workflow
 } from 'lucide-react';
+import type { SimulatorGroup } from '../types/entanglement';
 
 export type PageId =
   | 'overview'
@@ -42,6 +43,8 @@ interface Props {
   hasResults: boolean;
   appMode?: 'simple' | 'research';
   onToggleMode?: (mode: 'simple' | 'research') => void;
+  simulatorGroup?: SimulatorGroup;
+  onSelectSimulatorGroup?: (group: SimulatorGroup) => void;
 }
 
 export const Sidebar: React.FC<Props> = ({
@@ -49,7 +52,9 @@ export const Sidebar: React.FC<Props> = ({
   onNavigate,
   hasResults,
   appMode = 'simple',
-  onToggleMode
+  onToggleMode,
+  simulatorGroup = 'bb84',
+  onSelectSimulatorGroup
 }) => {
   // Primary 7 Navigation Items as requested
   const primaryNavItems = [
@@ -136,38 +141,75 @@ export const Sidebar: React.FC<Props> = ({
         {primaryNavItems.map((item) => {
           const Icon = item.icon;
           const isActive = activePage === item.id;
+          const isSimulation = item.id === 'simulation';
 
           return (
-            <button
-              key={item.id}
-              onClick={() => onNavigate(item.id)}
-              className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-medium transition-all text-left relative cursor-pointer ${
-                isActive
-                  ? 'bg-sky-600 text-white font-semibold shadow-sm'
-                  : 'text-slate-300 hover:text-white hover:bg-slate-800/70'
-              }`}
-            >
-              <div className="flex items-center gap-3 min-w-0">
-                <Icon
-                  className={`w-4 h-4 shrink-0 ${
-                    isActive ? 'text-white' : 'text-slate-400'
-                  }`}
-                />
-                <span className="truncate">{item.label}</span>
-              </div>
+            <div key={item.id} className="space-y-1">
+              <button
+                onClick={() => onNavigate(item.id)}
+                className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-medium transition-all text-left relative cursor-pointer ${
+                  isActive
+                    ? 'bg-sky-600 text-white font-semibold shadow-sm'
+                    : 'text-slate-300 hover:text-white hover:bg-slate-800/70'
+                }`}
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <Icon
+                    className={`w-4 h-4 shrink-0 ${
+                      isActive ? 'text-white' : 'text-slate-400'
+                    }`}
+                  />
+                  <span className="truncate">{item.label}</span>
+                </div>
 
-              {item.hint && (
-                <span
-                  className={`text-[10px] font-medium px-1.5 py-0.5 rounded shrink-0 ${
-                    isActive
-                      ? 'bg-sky-700/80 text-sky-100'
-                      : 'bg-slate-800 text-slate-400'
-                  }`}
-                >
-                  {item.hint}
-                </span>
+                {item.hint && (
+                  <span
+                    className={`text-[10px] font-medium px-1.5 py-0.5 rounded shrink-0 ${
+                      isActive
+                        ? 'bg-sky-700/80 text-sky-100'
+                        : 'bg-slate-800 text-slate-400'
+                    }`}
+                  >
+                    {item.hint}
+                  </span>
+                )}
+              </button>
+
+              {isSimulation && isActive && onSelectSimulatorGroup && (
+                <div className="ml-4 pl-3 border-l border-slate-700/80 space-y-1 py-0.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onNavigate('simulation');
+                      onSelectSimulatorGroup('bb84');
+                    }}
+                    className={`w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-[11px] font-medium transition-all cursor-pointer text-left ${
+                      simulatorGroup === 'bb84'
+                        ? 'bg-slate-800 text-sky-300 font-semibold'
+                        : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/50'
+                    }`}
+                  >
+                    <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${simulatorGroup === 'bb84' ? 'bg-sky-400' : 'bg-slate-500'}`} />
+                    <span className="truncate">BB84 Simulation</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onNavigate('simulation');
+                      onSelectSimulatorGroup('entanglement');
+                    }}
+                    className={`w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-[11px] font-medium transition-all cursor-pointer text-left ${
+                      simulatorGroup === 'entanglement'
+                        ? 'bg-violet-700/90 text-white font-semibold shadow-xs'
+                        : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/50'
+                    }`}
+                  >
+                    <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${simulatorGroup === 'entanglement' ? 'bg-white' : 'bg-violet-400'}`} />
+                    <span className="truncate">Entanglement &amp; CHSH</span>
+                  </button>
+                </div>
               )}
-            </button>
+            </div>
           );
         })}
 

@@ -46,6 +46,17 @@ def get_dataset_overview() -> Dict[str, Any]:
     return dataset_processor.get_overview()
 
 
+@router.get("/cleaning")
+def get_data_cleaning_report(
+    record_id: Optional[int] = Query(None, ge=1, le=8760, description="Optional NASA/POWER hourly record ID for time-alignment preview")
+) -> Dict[str, Any]:
+    """
+    Retrieve the 6-stage Data Cleaning & Preprocessing report covering both
+    CelesTrak LEO satellite and NASA/POWER hourly meteorological datasets.
+    """
+    return dataset_processor.get_cleaning_report(record_id=record_id)
+
+
 @router.get("/mapping")
 def get_dataset_mapping() -> Dict[str, Any]:
     """

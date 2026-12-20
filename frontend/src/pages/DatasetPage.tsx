@@ -64,7 +64,8 @@ import {
   MLPredictRequest,
   MLPredictResponse,
   CelestrakLeoOverview,
-  CelestrakLeoSatellite
+  CelestrakLeoSatellite,
+  DataCleaningReport
 } from '../types/quantum';
 import {
   fetchDatasetOverview,
@@ -79,8 +80,10 @@ import {
   trainMLModels,
   predictWithML,
   fetchCelestrakLeoOverview,
-  fetchCelestrakLeoSatellites
+  fetchCelestrakLeoSatellites,
+  fetchDataCleaningReport
 } from '../services/api';
+import { DataCleaningSection } from '../components/DataCleaningSection';
 import { PageId } from '../components/Sidebar';
 
 interface Props {
@@ -94,7 +97,8 @@ export const DatasetPage: React.FC<Props> = ({
   onApplyDatasetCondition,
   onDatasetSimulated
 }) => {
-  const [activeTab, setActiveTab] = useState<'browser' | 'celestrak' | 'analytics' | 'validation' | 'ml' | 'mapping' | 'catalog'>('browser');
+  const [activeTab, setActiveTab] = useState<'browser' | 'celestrak' | 'cleaning' | 'analytics' | 'validation' | 'ml' | 'mapping' | 'catalog'>('browser');
+  const [cleaningReport, setCleaningReport] = useState<DataCleaningReport | null>(null);
   const [overview, setOverview] = useState<DatasetOverview | null>(null);
   const [analytics, setAnalytics] = useState<DatasetAnalyticsResponse | null>(null);
   const [validation, setValidation] = useState<DatasetValidationMetrics | null>(null);
@@ -200,19 +204,23 @@ export const DatasetPage: React.FC<Props> = ({
   const loadInitialData = async () => {
     setLoading(true);
     try {
-      const [ov, an, val, mp, ml, celOv, celSats] = await Promise.all([
+      const [ov, an, val, mp, ml, celOv, celSats, cleanRep] = await Promise.all([
         fetchDatasetOverview(),
         fetchDatasetAnalytics(),
         fetchDatasetValidation(),
         fetchDatasetMapping(),
         fetchMLStatus().catch(() => null),
         fetchCelestrakLeoOverview().catch(() => null),
-        fetchCelestrakLeoSatellites({ limit: 25 }).catch(() => null)
+        fetchCelestrakLeoSatellites({ limit: 25 }).catch(() => null),
+        fetchDataCleaningReport().catch(() => null)
       ]);
       setOverview(ov);
       setAnalytics(an);
       setValidation(val);
       setMapping(mp);
+      if (cleanRep) {
+        setCleaningReport(cleanRep);
+      }
       if (ml) {
         setMlStatus(ml);
       }
@@ -649,6 +657,18 @@ export const DatasetPage: React.FC<Props> = ({
           <Satellite className="w-3.5 h-3.5" />
           <span>CelesTrak LEO Satellites (14,120)</span>
           <span className="px-1.5 py-0.5 rounded text-[9px] bg-teal-100 text-teal-800 font-mono font-bold">LEO ONLY</span>
+        </button>
+
+        <button
+          onClick={() => setActiveTab('cleaning')}
+          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all ${
+            activeTab === 'cleaning'
+              ? 'bg-emerald-600 text-white shadow-md shadow-emerald-600/20'
+              : 'bg-white text-slate-600 hover:bg-slate-100 border border-slate-200'
+          }`}
+        >
+          <CheckCircle2 className="w-3.5 h-3.5" />
+          <span>Data Cleaning &amp; Preprocessing</span>
         </button>
 
         <button
@@ -2667,6 +2687,17 @@ export const DatasetPage: React.FC<Props> = ({
             </div>
           </div>
         </div>
+      )}
+
+      {/* DATA CLEANING & PREPROCESSING TAB (6-Stage Pipeline) */}
+      {activeTab === 'cleaning' && (
+        cleaningReport ? (
+          <DataCleaningSection report={cleaningReport} />
+        ) : (
+          <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center text-xs text-slate-500">
+            Loading 6-stage Data Cleaning &amp; Preprocessing report...
+          </div>
+        )
       )}
 
       {/* ============================================================== */}

@@ -1,0 +1,32 @@
+2026-12-19T10:06:07.437Z INFO Is remote: false
+2026-12-19T10:06:07.485Z INFO Starting Local. Installation path: undefined
+2026-12-19T10:06:07.531Z INFO [MainProvider] Creating new MainProvider instance...
+2026-12-19T10:06:07.536Z INFO [TabsManager] Code view listener set up at initialization
+2026-12-19T10:06:07.538Z INFO Installation path exists: c:\Users\HP\Desktop\prototype qaic\quantum_ibm
+2026-12-19T10:06:07.539Z INFO Initializing database with URL: file:C:\Users\HP\AppData\Local\Temp\pythagora-temp\pythagora.db
+2026-12-19T10:06:07.546Z INFO Database file exists, skipping prisma generate/push for faster startup
+2026-12-19T10:06:07.553Z INFO Database initialized successfully
+2026-12-19T10:06:07.554Z INFO [Migration] Checking for database migration...
+2026-12-19T10:06:09.280Z INFO [TabsManager] First file opened, triggering split view
+2026-12-19T10:06:09.295Z INFO [MainProvider] First file opened, creating split view
+2026-12-19T10:06:10.785Z INFO [Migration] No migration needed
+2026-12-19T10:43:39.005Z INFO [TabsManager] First file opened, triggering split view
+2026-12-19T10:43:39.008Z INFO [MainProvider] First file opened, creating split view
+2026-12-19T10:44:42.508Z INFO Closing entire Pythagora extension...
+2026-12-19T10:44:42.586Z ERROR Error closing extension
+Error: Canceled
+Stack: Canceled: Canceled
+	at new nT (file:///c:/Users/HP/AppData/Local/Programs/Microsoft%20VS%20Code/b0a88f1ae0/resources/app/out/vs/workbench/api/node/extensionHostProcess.js:32:158281)
+	at r._remoteCall (file:///c:/Users/HP/AppData/Local/Programs/Microsoft%20VS%20Code/b0a88f1ae0/resources/app/out/vs/workbench/api/node/extensionHostProcess.js:32:164365)
+	at Proxy.<anonymous> (file:///c:/Users/HP/AppData/Local/Programs/Microsoft%20VS%20Code/b0a88f1ae0/resources/app/out/vs/workbench/api/node/extensionHostProcess.js:32:161118)
+	at zh._doExecuteCommand (file:///c:/Users/HP/AppData/Local/Programs/Microsoft%20VS%20Code/b0a88f1ae0/resources/app/out/vs/workbench/api/node/extensionHostProcess.js:168:48919)
+	at zh.executeCommand (file:///c:/Users/HP/AppData/Local/Programs/Microsoft%20VS%20Code/b0a88f1ae0/resources/app/out/vs/workbench/api/node/extensionHostProcess.js:168:48320)
+	at Object.executeCommand (file:///c:/Users/HP/AppData/Local/Programs/Microsoft%20VS%20Code/b0a88f1ae0/resources/app/out/vs/workbench/api/node/extensionHostProcess.js:300:146398)
+	at closeEntirePythagoraExtension (c:\Users\HP\.vscode\extensions\pythagoratechnologies.pythagora-vs-code-2.6.19\out\extension.js:542:31)
+	at Object.deactivate (c:\Users\HP\.vscode\extensions\pythagoratechnologies.pythagora-vs-code-2.6.19\out\extension.js:409:15)
+	at SA._deactivate (file:///c:/Users/HP/AppData/Local/Programs/Microsoft%20VS%20Code/b0a88f1ae0/resources/app/out/vs/workbench/api/node/extensionHostProcess.js:172:16511)
+	at async Promise.all (index 26)
+	at async SA._deactivateAll (file:///c:/Users/HP/AppData/Local/Programs/Microsoft%20VS%20Code/b0a88f1ae0/resources/app/out/vs/workbench/api/node/extensionHostProcess.js:172:13763)
+Extra context: {
+  "message": "Canceled"
+}

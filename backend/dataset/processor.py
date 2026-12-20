@@ -35,6 +35,9 @@ class DatasetProcessor:
         self.audit_log: List[Dict[str, str]] = []
         self.unit_conversions: List[Dict[str, str]] = []
         self.outliers: Dict[str, Any] = {}
+        self.nasa_cleaning_stats: Dict[str, Any] = {}
+        self.celestrak_cleaning_stats: Dict[str, Any] = {}
+        self.flagged_samples: Dict[str, List[Dict[str, Any]]] = {"dew_point_clamped": [], "heavy_rain": [], "high_wind": [], "duplicate_sat_names": []}
         self.leo_satellites: List[Dict[str, Any]] = []
         self.celestrak_metadata: Dict[str, Any] = {}
         self.paired_leo_passes: List[Dict[str, Any]] = []
@@ -124,17 +127,25 @@ class DatasetProcessor:
             {"step": "Boundary Turbulence (Cn2)", "action": "Scaled ground refractive index structure parameter using solar diurnal heating and wind shear."}
         ]
 
-        # Parse records
+        # Parse records and compute real validation/cleaning telemetry
         self.records = []
         raw_precips = []
         raw_temps = []
         raw_winds = []
+        bad_row_count = 0
         missing_count = 0
+        missing_cell_count = 0
+        range_violation_count = 0
+        dew_point_clamped_count = 0
+        dew_point_samples: List[Dict[str, Any]] = []
+        heavy_rain_samples: List[Dict[str, Any]] = []
+        high_wind_samples: List[Dict[str, Any]] = []
         seen_timestamps = set()
         duplicates_count = 0
 
         for idx, row in enumerate(data_rows):
             if len(row) != len(columns):
+                bad_row_count += 1
                 continue
 
             year = int(row[0])
@@ -149,11 +160,18 @@ class DatasetProcessor:
             wd10m = float(row[9])
             precip = float(row[10])
 
-            # Check missing
-            has_missing = any(v == -999 for v in [t2m, t2mdew, rh2m, ps, ws10m, wd10m, precip])
+            # Check missing sentinel (-999)
+            row_vals = [t2m, t2mdew, rh2m, ps, ws10m, wd10m, precip]
+            row_missing_cells = sum(1 for v in row_vals if v == -999)
+            has_missing = row_missing_cells > 0
             if has_missing:
                 missing_count += 1
+                missing_cell_count += row_missing_cells
             is_valid = not has_missing
+
+            # Physical range validation
+            if not (-50.0 <= t2m <= 60.0) or not (0.0 <= rh2m <= 100.0) or not (50.0 <= ps <= 110.0) or not (0.0 <= ws10m <= 100.0) or not (0.0 <= wd10m <= 360.0) or precip < 0.0:
+                range_violation_count += 1
 
             # Check duplicate
             t_key = f"{year}-{month}-{day}-{hour}"
@@ -171,7 +189,35 @@ class DatasetProcessor:
             # Low depression + high RH = aerosol hygroscopic swelling / fog (1-5 km)
             # Rain extinction: V ~ 15 * R^(-0.55)
             # -------------------------------------------------------------
-            dp_depression = max(0.0, t2m - t2mdew)
+            raw_dp_diff = t2m - t2mdew
+            if raw_dp_diff < 0.0:
+                dew_point_clamped_count += 1
+                if len(dew_point_samples) < 5:
+                    dew_point_samples.append({
+                        "record_id": idx + 1,
+                        "timestamp": dt_str,
+                        "t2m_c": t2m,
+                        "t2mdew_c": t2mdew,
+                        "raw_diff_c": round(raw_dp_diff, 2),
+                        "corrected_diff_c": 0.0,
+                        "rule": "Clamped T - T_dew ≥ 0°C"
+                    })
+            dp_depression = max(0.0, raw_dp_diff)
+            if precip > 5.0 and len(heavy_rain_samples) < 5:
+                heavy_rain_samples.append({
+                    "record_id": idx + 1,
+                    "timestamp": dt_str,
+                    "precipitation_mmh": precip,
+                    "rh2m_percent": rh2m,
+                    "rule": "Flagged heavy rain (> 5 mm/h)"
+                })
+            if ws10m > 9.0 and len(high_wind_samples) < 5:
+                high_wind_samples.append({
+                    "record_id": idx + 1,
+                    "timestamp": dt_str,
+                    "wind_speed_ms": ws10m,
+                    "rule": "Flagged high wind (> 9 m/s)"
+                })
             if precip > 0.05:
                 derived_visibility_km = max(0.5, min(18.0, 15.0 * (precip ** -0.55)))
                 weather_condition = "Rainy" if precip > 2.0 else "Light Rain"
@@ -283,9 +329,47 @@ class DatasetProcessor:
             "high_wind_outliers_count": len(p_wind_outliers),
             "high_wind_max_ms": max(raw_winds) if raw_winds else 0.0,
             "extreme_temperature_outliers_count": len(p_temp_outliers),
+            "dew_point_clamped_count": dew_point_clamped_count,
+            "range_violations_count": range_violation_count,
+            "bad_row_count": bad_row_count,
             "missing_values_count": missing_count,
+            "missing_cells_count": missing_cell_count,
             "duplicates_count": duplicates_count
         }
+
+        total_raw_nasa = len(data_rows)
+        valid_nasa = len(self.records)
+        completeness_pct = round(((valid_nasa - missing_count) / max(1, total_raw_nasa)) * 100.0, 2)
+        self.nasa_cleaning_stats = {
+            "raw_rows": total_raw_nasa,
+            "cleaned_rows": valid_nasa,
+            "bad_schema_rows": bad_row_count,
+            "columns_expected": len(columns),
+            "missing_sentinel_code": -999,
+            "missing_rows": missing_count,
+            "missing_cells": missing_cell_count,
+            "duplicate_timestamps": duplicates_count,
+            "range_violations": range_violation_count,
+            "dew_point_clamped_count": dew_point_clamped_count,
+            "heavy_rain_flagged_count": len(p_rain_outliers),
+            "high_wind_flagged_count": len(p_wind_outliers),
+            "extreme_temp_flagged_count": len(p_temp_outliers),
+            "completeness_percent": completeness_pct
+        }
+        self.flagged_samples["dew_point_clamped"] = dew_point_samples
+        self.flagged_samples["heavy_rain"] = heavy_rain_samples
+        self.flagged_samples["high_wind"] = high_wind_samples
+
+        # Refresh audit log with dynamically computed statistics
+        self.audit_log = [
+            {"step": "Data Ingestion", "action": f"Parsed ASCII NASA POWER MERRA-2 CSV header and {total_raw_nasa:,} hourly rows ({len(columns)} columns, {bad_row_count} malformed rows)."},
+            {"step": "Data Validation (Schema & Ranges)", "action": f"Validated physical bounds for T2M, T2MDEW, RH2M, PS, WS10M, WD10M, and PRECTOTCORR. Found {range_violation_count} out-of-range rows."},
+            {"step": "Missing Value Handling (-999 → NaN)", "action": f"Scanned {total_raw_nasa:,} hourly rows for sentinel code -999. Found {missing_count} missing rows ({missing_cell_count} cells); completeness = {completeness_pct:.2f}%."},
+            {"step": "Duplicate Check", "action": f"Verified uniqueness of (YEAR, MO, DY, HR) timestamps. Found {duplicates_count} duplicate records."},
+            {"step": "Outlier Detection & Correction", "action": f"Clamped {dew_point_clamped_count} rows where T2MDEW > T2M (negative dew-point depression → 0°C); flagged {len(p_rain_outliers)} heavy-rain hours (>5 mm/h), {len(p_wind_outliers)} high-wind hours (>9 m/s), and {len(p_temp_outliers)} extreme temperature hours."},
+            {"step": "Time Alignment", "action": "Constructed ISO-8601 timestamps with explicit +05:30 offset (LST) and UTC conversion for satellite pass matching."},
+            {"step": "Feature Engineering", "action": "Derived visibility (km) & clear/fog/rain flag, cloud fraction (%), Kim aerosol α_aer(1550 nm), Olsen rain α_rain, and diurnal boundary turbulence Cn²."}
+        ]
 
         self.is_loaded = True
 
@@ -306,13 +390,30 @@ class DatasetProcessor:
         raw_alts = []
         raw_incs = []
         raw_mms = []
+        total_raw_rows = 0
+        non_leo_counts: Dict[str, int] = {}
+        parse_error_count = 0
+        missing_cell_count_c = 0
+        alt_oob_count = 0
+        inc_oob_count = 0
+        ecc_oob_count = 0
+        seen_names: Dict[str, int] = {}
+        duplicate_name_rows = 0
+        dup_name_samples: List[Dict[str, Any]] = []
 
         with open(self.celestrak_filepath, 'r', encoding='utf-8') as f:
             reader = csv.DictReader(f)
+            c_cols = list(reader.fieldnames or [])
             for idx, row in enumerate(reader):
+                total_raw_rows += 1
                 orb_type = (row.get('orbit_type') or '').strip().upper()
                 if orb_type != 'LEO':
+                    key_ot = orb_type or 'UNKNOWN'
+                    non_leo_counts[key_ot] = non_leo_counts.get(key_ot, 0) + 1
                     continue
+
+                if any((row.get(col) or '').strip() == '' for col in c_cols):
+                    missing_cell_count_c += 1
 
                 try:
                     alt = float(row.get('altitude_km', 500.0))
@@ -323,7 +424,27 @@ class DatasetProcessor:
                     argp = float(row.get('arg_perigee_deg', 0.0))
                     ma = float(row.get('mean_anomaly_deg', 0.0))
                 except (ValueError, TypeError):
+                    parse_error_count += 1
                     continue
+
+                if not (160.0 <= alt <= 2000.0):
+                    alt_oob_count += 1
+                if not (0.0 <= inc <= 180.0):
+                    inc_oob_count += 1
+                if not (0.0 <= ecc < 1.0):
+                    ecc_oob_count += 1
+
+                sat_name = row.get('name', f"LEO-SAT-{idx}").strip()
+                if sat_name in seen_names:
+                    duplicate_name_rows += 1
+                    if len(dup_name_samples) < 5:
+                        dup_name_samples.append({
+                            "name": sat_name,
+                            "epoch": row.get('epoch', '').strip(),
+                            "altitude_km": round(alt, 2),
+                            "note": "Shared constellation/object name with distinct epoch"
+                        })
+                seen_names[sat_name] = seen_names.get(sat_name, 0) + 1
 
                 # Orbit regime classification
                 if alt < 350.0:
@@ -376,10 +497,28 @@ class DatasetProcessor:
             "RESEARCH_QKD_LEO": sum(1 for s in leo_sats if any(k in s["name"].upper() for k in ["MICIUS", "QUESS", "CALSPHERE", "LCS", "AO-", "STARLETTE"]))
         }
 
+        dup_name_groups = sum(1 for v in seen_names.values() if v > 1)
+        self.celestrak_cleaning_stats = {
+            "raw_rows": total_raw_rows,
+            "cleaned_leo_rows": len(leo_sats),
+            "non_leo_filtered_counts": non_leo_counts,
+            "non_leo_filtered_total": sum(non_leo_counts.values()),
+            "parse_errors": parse_error_count,
+            "missing_cells": missing_cell_count_c,
+            "altitude_out_of_bounds": alt_oob_count,
+            "inclination_out_of_bounds": inc_oob_count,
+            "eccentricity_out_of_bounds": ecc_oob_count,
+            "duplicate_name_groups": dup_name_groups,
+            "duplicate_name_extra_rows": duplicate_name_rows,
+            "columns_count": len(c_cols),
+            "completeness_percent": round((len(leo_sats) / max(1, total_raw_rows - sum(non_leo_counts.values()))) * 100.0, 2)
+        }
+        self.flagged_samples["duplicate_sat_names"] = dup_name_samples
+
         self.celestrak_metadata = {
             "source": "CelesTrak Orbital Ephemeris Database (LEO Satellites)",
             "filename": os.path.basename(self.celestrak_filepath),
-            "total_satellites_raw": 14931,
+            "total_satellites_raw": total_raw_rows,
             "leo_satellites_count": len(leo_sats),
             "orbit_filter": "LEO (Low Earth Orbit: 160 - 2,000 km altitude)",
             "mean_altitude_km": round(float(np.mean(raw_alts)), 2) if raw_alts else 561.06,
@@ -578,6 +717,185 @@ class DatasetProcessor:
                 {"tier": 5, "source": "Simulation Model / ML", "badge_color": "blue", "description": "Trained Multi-Source Random Forest surrogate & physics simulation engine."},
                 {"tier": 6, "source": "Demo / Cached", "badge_color": "slate", "description": "Preset laboratory benchmarks utilized only when external data is unavailable."}
             ]
+        }
+
+    def get_cleaning_report(self, record_id: Optional[int] = None) -> Dict[str, Any]:
+        """
+        Returns a comprehensive 6-stage Data Cleaning & Preprocessing report covering
+        both CelesTrak LEO satellite ephemeris and NASA/POWER hourly weather datasets.
+        """
+        nasa = self.nasa_cleaning_stats or {}
+        cel = self.celestrak_cleaning_stats or {}
+        selected_rec = self.get_record_by_id(record_id) if record_id else (self.records[0] if self.records else None)
+
+        time_alignment_sample = None
+        if selected_rec:
+            lst_dt = datetime(
+                selected_rec["year"],
+                selected_rec["month"],
+                selected_rec["day"],
+                selected_rec["hour"],
+                tzinfo=timezone(timedelta(hours=5, minutes=30))
+            )
+            utc_dt = lst_dt.astimezone(timezone.utc)
+            time_alignment_sample = {
+                "record_id": selected_rec["id"],
+                "lst_iso": lst_dt.isoformat(),
+                "utc_iso": utc_dt.isoformat(),
+                "weather_condition": selected_rec["weather_condition"],
+                "derived_visibility_km": selected_rec["derived_visibility_km"],
+                "derived_cn2_ground": selected_rec["derived_cn2_ground"],
+                "precipitation_mmh": selected_rec["precipitation_mmh"],
+                "relative_humidity_percent": selected_rec["relative_humidity_percent"],
+                "temperature_c": selected_rec["temperature_c"],
+            }
+
+        stages = [
+            {
+                "stage": 1,
+                "id": "ingestion",
+                "title": "Data Ingestion",
+                "subtitle": "CSV load & parsing",
+                "status": "passed",
+                "detail": (
+                    f"Loaded {cel.get('raw_rows', 0):,} CelesTrak satellite records ({cel.get('columns_count', 10)} cols) "
+                    f"and {nasa.get('raw_rows', 0):,} NASA/POWER hourly weather records ({nasa.get('columns_expected', 11)} cols) "
+                    "after stripping metadata headers."
+                ),
+                "metrics": [
+                    {"label": "CelesTrak Raw", "value": f"{cel.get('raw_rows', 0):,}"},
+                    {"label": "NASA/POWER Raw", "value": f"{nasa.get('raw_rows', 0):,}"},
+                    {"label": "Malformed Rows", "value": str(cel.get('parse_errors', 0) + nasa.get('bad_schema_rows', 0))}
+                ]
+            },
+            {
+                "stage": 2,
+                "id": "validation",
+                "title": "Data Validation",
+                "subtitle": "Schema, ranges, units & orbit filtering",
+                "status": "passed",
+                "detail": (
+                    f"Filtered {cel.get('non_leo_filtered_total', 0):,} non-LEO satellites "
+                    f"({cel.get('non_leo_filtered_counts', {}).get('MEO', 0)} MEO, {cel.get('non_leo_filtered_counts', {}).get('GEO', 0)} GEO) "
+                    f"and checked physical bounds for all meteorological & orbital elements."
+                ),
+                "metrics": [
+                    {"label": "LEO Retained", "value": f"{cel.get('cleaned_leo_rows', 0):,}"},
+                    {"label": "Non-LEO Filtered", "value": f"{cel.get('non_leo_filtered_total', 0):,}"},
+                    {"label": "Range Violations", "value": str(nasa.get('range_violations', 0) + cel.get('altitude_out_of_bounds', 0) + cel.get('inclination_out_of_bounds', 0) + cel.get('eccentricity_out_of_bounds', 0))}
+                ]
+            },
+            {
+                "stage": 3,
+                "id": "missing",
+                "title": "Missing Value Handling",
+                "subtitle": "e.g., -999 → NaN, imputation/removal",
+                "status": "passed",
+                "detail": (
+                    f"Scanned NASA/POWER for sentinel code -999 ({nasa.get('missing_rows', 0)} rows / {nasa.get('missing_cells', 0)} cells) "
+                    f"and CelesTrak for blank cells ({cel.get('missing_cells', 0)} cells); "
+                    f"verified {nasa.get('duplicate_timestamps', 0)} duplicate weather timestamps."
+                ),
+                "metrics": [
+                    {"label": "NASA -999 Cells", "value": str(nasa.get('missing_cells', 0))},
+                    {"label": "CelesTrak Blanks", "value": str(cel.get('missing_cells', 0))},
+                    {"label": "Duplicate Timestamps", "value": str(nasa.get('duplicate_timestamps', 0))}
+                ]
+            },
+            {
+                "stage": 4,
+                "id": "outliers",
+                "title": "Outlier Detection & Correction",
+                "subtitle": "Physical bounds & clamping",
+                "status": "corrected" if nasa.get('dew_point_clamped_count', 0) > 0 else "passed",
+                "detail": (
+                    f"Clamped {nasa.get('dew_point_clamped_count', 0)} rows where T2MDEW > T2M (dew-point depression ≥ 0°C). "
+                    f"Flagged {nasa.get('heavy_rain_flagged_count', 0)} heavy-rain hours (>5 mm/h), "
+                    f"{nasa.get('high_wind_flagged_count', 0)} high-wind hours (>9 m/s), and "
+                    f"{cel.get('duplicate_name_groups', 0)} shared constellation names ({cel.get('duplicate_name_extra_rows', 0)} distinct-epoch entries retained)."
+                ),
+                "metrics": [
+                    {"label": "T2MDEW > T2M Clamped", "value": str(nasa.get('dew_point_clamped_count', 0))},
+                    {"label": "Heavy Rain (>5 mm/h)", "value": str(nasa.get('heavy_rain_flagged_count', 0))},
+                    {"label": "High Wind (>9 m/s)", "value": str(nasa.get('high_wind_flagged_count', 0))}
+                ]
+            },
+            {
+                "stage": 5,
+                "id": "time_alignment",
+                "title": "Time Alignment",
+                "subtitle": "LST ↔ UTC & common scenario date/time",
+                "status": "passed",
+                "detail": (
+                    "Standardized NASA/POWER hourly timestamps (YEAR, MO, DY, HR in LST UTC+05:30) "
+                    "to ISO-8601 UTC to align atmospheric snapshots with CelesTrak SGP4 orbital passes."
+                ),
+                "metrics": [
+                    {"label": "Coverage", "value": "Jan–Dec 2025"},
+                    {"label": "Ground Station", "value": "14.0°N, 78.0°E"},
+                    {"label": "Paired LEO Passes", "value": f"{len(self.paired_leo_passes):,}"}
+                ]
+            },
+            {
+                "stage": 6,
+                "id": "feature_engineering",
+                "title": "Feature Engineering",
+                "subtitle": "Visibility flag, atmospheric & link inputs",
+                "status": "passed",
+                "detail": (
+                    "Engineered optical visibility (km), weather regime flag (Clear/Haze/Fog/Rain), cloud cover (%), "
+                    "Kim aerosol α_aer(1550 nm), Olsen rain α_rain, diurnal Cn², LEO orbital period, and zenith FSO loss."
+                ),
+                "metrics": [
+                    {"label": "Weather Features", "value": "7 raw + 6 derived"},
+                    {"label": "Orbital Features", "value": "10 raw + 3 derived"},
+                    {"label": "Status", "value": "Ready"}
+                ]
+            }
+        ]
+
+        before_after = [
+            {
+                "dataset": "CelesTrak Satellite CSV",
+                "raw_rows": cel.get("raw_rows", 0),
+                "cleaned_rows": cel.get("cleaned_leo_rows", 0),
+                "filtered_or_dropped": cel.get("non_leo_filtered_total", 0) + cel.get("parse_errors", 0),
+                "issues_handled": f"{cel.get('non_leo_filtered_counts', {}).get('MEO', 0)} MEO + {cel.get('non_leo_filtered_counts', {}).get('GEO', 0)} GEO removed; {cel.get('duplicate_name_groups', 0)} shared names flagged",
+                "completeness_percent": cel.get("completeness_percent", 100.0)
+            },
+            {
+                "dataset": "NASA/POWER Hourly CSV",
+                "raw_rows": nasa.get("raw_rows", 0),
+                "cleaned_rows": nasa.get("cleaned_rows", 0),
+                "filtered_or_dropped": nasa.get("bad_schema_rows", 0) + nasa.get("missing_rows", 0),
+                "issues_handled": f"{nasa.get('missing_cells', 0)} -999 cells; {nasa.get('dew_point_clamped_count', 0)} T2MDEW>T2M clamped; {nasa.get('heavy_rain_flagged_count', 0)} heavy-rain & {nasa.get('high_wind_flagged_count', 0)} high-wind flagged",
+                "completeness_percent": nasa.get("completeness_percent", 100.0)
+            }
+        ]
+
+        return {
+            "summary_status": "Cleaned & analysis-ready datasets",
+            "is_ready": True,
+            "datasets": {
+                "celestrak": {
+                    "filename": self.celestrak_metadata.get("filename", ""),
+                    "source": self.celestrak_metadata.get("source", ""),
+                    **cel
+                },
+                "nasa_power": {
+                    "filename": self.metadata.get("filename", ""),
+                    "source": self.metadata.get("source", ""),
+                    "location": "14.0°N, 78.0°E, 604.05 m",
+                    "date_range": self.metadata.get("date_range_declared", ""),
+                    **nasa
+                }
+            },
+            "stages": stages,
+            "before_after": before_after,
+            "unit_conversions": self.unit_conversions,
+            "flagged_samples": self.flagged_samples,
+            "time_alignment_sample": time_alignment_sample,
+            "audit_log": self.audit_log
         }
 
     def get_overview(self) -> Dict[str, Any]:

@@ -53,7 +53,7 @@ export const Header: React.FC<Props> = ({
         <div
           onClick={() => onNavigate('compare')}
           title="Stratospheric Optical Relay Factor - Click to inspect or configure"
-          className={`hidden md:inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium border cursor-pointer transition-all ${
+          className={`hidden md:inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium border cursor-pointer transition-all whitespace-nowrap shrink-0 ${
             hasRelay
               ? 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100/70'
               : 'bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100/70'

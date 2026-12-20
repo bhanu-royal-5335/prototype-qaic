@@ -913,16 +913,17 @@ export interface QuantumLabCharts {
 }
 
 export interface QuantumLabBitSample {
-  idx: number;
+  index: number;
   alice_bit: number;
   alice_basis: string;
   bob_basis: string;
   bob_bit: number | null;
   detected: boolean;
-  matched_basis: boolean;
+  basis_matched: boolean;
   is_error: boolean;
-  eve_intercepted: boolean;
+  intercepted: boolean;
   eve_basis: string | null;
+  eve_bit: number | null;
 }
 
 export interface QuantumLabLinkBudget {
@@ -1154,8 +1155,134 @@ export interface QaoaOptimizationResponse {
   };
 }
 
+import type { RunAllEntanglementResponse } from './entanglement';
+
+export interface DataCleaningStageMetric {
+  label: string;
+  value: string;
+}
+
+export interface DataCleaningStage {
+  stage: number;
+  id: string;
+  title: string;
+  subtitle: string;
+  status: 'passed' | 'corrected' | string;
+  detail: string;
+  metrics: DataCleaningStageMetric[];
+}
+
+export interface DataCleaningBeforeAfterRow {
+  dataset: string;
+  raw_rows: number;
+  cleaned_rows: number;
+  filtered_or_dropped: number;
+  issues_handled: string;
+  completeness_percent: number;
+}
+
+export interface DataCleaningReport {
+  summary_status: string;
+  is_ready: boolean;
+  datasets: {
+    celestrak: {
+      filename: string;
+      source: string;
+      raw_rows: number;
+      cleaned_leo_rows: number;
+      non_leo_filtered_counts: Record<string, number>;
+      non_leo_filtered_total: number;
+      parse_errors: number;
+      missing_cells: number;
+      altitude_out_of_bounds: number;
+      inclination_out_of_bounds: number;
+      eccentricity_out_of_bounds: number;
+      duplicate_name_groups: number;
+      duplicate_name_extra_rows: number;
+      columns_count: number;
+      completeness_percent: number;
+    };
+    nasa_power: {
+      filename: string;
+      source: string;
+      location: string;
+      date_range: string;
+      raw_rows: number;
+      cleaned_rows: number;
+      bad_schema_rows: number;
+      columns_expected: number;
+      missing_sentinel_code: number;
+      missing_rows: number;
+      missing_cells: number;
+      duplicate_timestamps: number;
+      range_violations: number;
+      dew_point_clamped_count: number;
+      heavy_rain_flagged_count: number;
+      high_wind_flagged_count: number;
+      extreme_temp_flagged_count: number;
+      completeness_percent: number;
+    };
+  };
+  stages: DataCleaningStage[];
+  before_after: DataCleaningBeforeAfterRow[];
+  unit_conversions: Array<{
+    parameter: string;
+    raw_unit: string;
+    target_unit: string;
+    formula: string;
+  }>;
+  flagged_samples: {
+    dew_point_clamped: Array<{
+      record_id: number;
+      timestamp: string;
+      t2m_c: number;
+      t2mdew_c: number;
+      raw_diff_c: number;
+      corrected_diff_c: number;
+      rule: string;
+    }>;
+    heavy_rain: Array<{
+      record_id: number;
+      timestamp: string;
+      precipitation_mmh: number;
+      rh2m_percent: number;
+      rule: string;
+    }>;
+    high_wind: Array<{
+      record_id: number;
+      timestamp: string;
+      wind_speed_ms: number;
+      rule: string;
+    }>;
+    duplicate_sat_names: Array<{
+      name: string;
+      epoch: string;
+      altitude_km: number;
+      note: string;
+    }>;
+  };
+  time_alignment_sample: {
+    record_id: number;
+    lst_iso: string;
+    utc_iso: string;
+    weather_condition: string;
+    derived_visibility_km: number;
+    derived_cn2_ground: number;
+    precipitation_mmh: number;
+    relative_humidity_percent: number;
+    temperature_c: number;
+  } | null;
+  audit_log: Array<{ step: string; action: string }>;
+}
+
 export interface UnifiedWorkflowRequest {
   parameters?: ChannelParameters;
+  record_id?: number;
+  use_dataset_weather?: boolean;
+  satellite_id?: string;
+  bell_state?: string;
+  include_entanglement?: boolean;
+  entanglement_shots?: number;
   elevation_deg?: number;
   min_skr_kbps?: number;
   max_qber_percent?: number;
@@ -1164,15 +1291,47 @@ export interface UnifiedWorkflowRequest {
   max_iterations?: number;
 }
 
+export interface Bb84HopSummary {
+  label: string;
+  distance_km: number;
+  channel_loss_db: number;
+  sifted_bits: number;
+  qber_percent: number;
+  skr_bps: number;
+  is_secure: boolean;
+}
+
+export interface WorkflowStepItem {
+  step: number;
+  title: string;
+  status: 'completed' | 'skipped' | 'pending' | string;
+  metric: string;
+}
+
 export interface UnifiedWorkflowResponse {
   status: string;
   total_execution_time_ms: number;
+  scenario_selection?: {
+    record_id: number | null;
+    timestamp: string | null;
+    weather_condition: string;
+    use_dataset_weather: boolean;
+    satellite_id: string;
+    satellite_name: string;
+    hap_altitude_km: number;
+    has_relay: boolean;
+    bell_state: string;
+  };
+  data_cleaning?: DataCleaningReport;
   classical_engine: {
     execution_time_ms: number;
     satellite_geometry: {
       altitude_km: number;
       elevation_deg: number;
       slant_range_km: number;
+      leo_hap_distance_km?: number;
+      hap_ground_distance_km?: number;
+      visibility_window_open?: boolean;
       has_relay: boolean;
       relay_altitude_km: number;
     };
@@ -1183,6 +1342,13 @@ export interface UnifiedWorkflowResponse {
     secret_key_rate_kbps: number;
     is_secure: boolean;
   };
+  bb84_relay_hops?: {
+    has_relay: boolean;
+    leo_hap: Bb84HopSummary;
+    hap_ground: Bb84HopSummary | null;
+    end_to_end_bottleneck_skr_bps: number;
+  };
+  entanglement_engine?: (RunAllEntanglementResponse & { execution_time_ms: number }) | null;
   quantum_engine: {
     execution_time_ms: number;
     qubo_variables: number;
@@ -1214,6 +1380,13 @@ export interface UnifiedWorkflowResponse {
       mean_secret_key_rate_kbps: number;
       histogram_qber: any[];
     };
+  };
+  workflow_steps?: WorkflowStepItem[];
+  report_links?: {
+    simulation_id: string;
+    pdf_url: string;
+    csv_url: string;
+    dataset_csv_url: string;
   };
   final_dashboard: {
     channel_performance: {

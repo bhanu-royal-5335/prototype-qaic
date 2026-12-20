@@ -17,6 +17,7 @@ import { QuantumSimulationPage } from './pages/QuantumSimulationPage';
 import { OptimizationPage } from './pages/OptimizationPage';
 import { FinalWorkflowPage } from './pages/FinalWorkflowPage';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import type { SimulatorGroup } from './types/entanglement';
 
 import {
   ChannelParameters,
@@ -70,6 +71,7 @@ const DEFAULT_PARAMETERS: ChannelParameters = {
 
 export const App: React.FC = () => {
   const [activePage, setActivePage] = useState<PageId>('overview');
+  const [simulatorGroup, setSimulatorGroup] = useState<SimulatorGroup>('bb84');
   const [appMode, setAppMode] = useState<'simple' | 'research'>('simple');
   const [simulationMode, setSimulationMode] = useState<'standard' | 'realistic'>('standard');
   const [scenarios, setScenarios] = useState<ScenarioResponse[]>([]);
@@ -195,6 +197,7 @@ export const App: React.FC = () => {
 
     setParameters(demoParams);
     setActiveScenarioName('Demo Scenario: Baseline LEO → HAP Relay → Ground');
+    setSimulatorGroup('bb84');
     setActivePage('simulation');
 
     setIsSimulating(true);
@@ -260,6 +263,8 @@ export const App: React.FC = () => {
         hasResults={currentResult !== null || realisticResult !== null}
         appMode={appMode}
         onToggleMode={setAppMode}
+        simulatorGroup={simulatorGroup}
+        onSelectSimulatorGroup={setSimulatorGroup}
       />
 
       {/* Main Content Area */}
@@ -350,6 +355,8 @@ export const App: React.FC = () => {
                   onNavigate={setActivePage}
                   error={error}
                   groundStation={groundStation}
+                  activeGroup={simulatorGroup}
+                  onChangeGroup={setSimulatorGroup}
                 />
               )}
 

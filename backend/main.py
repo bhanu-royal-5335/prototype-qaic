@@ -20,6 +20,7 @@ from .api.dataset import router as dataset_router
 from .api.quantum_simulation import router as quantum_simulation_router
 from .api.optimization import router as optimization_router
 from .api.workflow import router as workflow_router
+from .api.entanglement import router as entanglement_router
 
 
 @asynccontextmanager
@@ -55,6 +56,7 @@ app.include_router(dataset_router)
 app.include_router(quantum_simulation_router)
 app.include_router(optimization_router)
 app.include_router(workflow_router)
+app.include_router(entanglement_router)
 
 
 @app.get("/api/health")

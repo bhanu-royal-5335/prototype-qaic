@@ -236,8 +236,19 @@ import {
   DatasetRecordsResponse,
   DatasetValidationMetrics,
   DatasetAnalyticsResponse,
-  DatasetSimulateRequest
+  DatasetSimulateRequest,
+  DataCleaningReport
 } from '../types/quantum';
+
+export async function fetchDataCleaningReport(recordId?: number): Promise<DataCleaningReport> {
+  const url = buildApiUrl('/api/dataset/cleaning');
+  if (recordId) url.searchParams.append('record_id', recordId.toString());
+  const res = await fetch(url.toString());
+  if (!res.ok) {
+    throw new Error(`Failed to load data cleaning report (${res.status})`);
+  }
+  return res.json();
+}
 
 export async function fetchDatasetOverview(): Promise<DatasetOverview> {
   const res = await fetch(`${API_BASE_URL}/api/dataset/overview`);
@@ -548,6 +559,133 @@ export async function runSyndromeDecode(payload: {
   if (!res.ok) {
     const err = await res.json().catch(() => ({ detail: 'Syndrome decoding request failed' }));
     throw new Error(err.detail || 'Syndrome decoding request failed');
+  }
+  return res.json();
+}
+
+// ============================================================================
+// ENTANGLEMENT, BELL-STATE & CHSH SIMULATION APIS (Qiskit + AerSimulator)
+// ============================================================================
+
+import type {
+  BellStateResponse,
+  ChshAnalysisResponse,
+  EntanglementConfig,
+  EntanglementInfoResponse,
+  EntanglementVerificationResponse,
+  RunAllEntanglementResponse,
+  SatelliteEntanglementResponse
+} from '../types/entanglement';
+
+export async function fetchEntanglementInfo(): Promise<EntanglementInfoResponse> {
+  const res = await fetch(`${API_BASE_URL}/api/entanglement/info`);
+  if (!res.ok) {
+    throw new Error(`Failed to fetch entanglement metadata (${res.status})`);
+  }
+  return res.json();
+}
+
+export async function runBellStateSimulation(payload: {
+  bell_state: string;
+  shots: number;
+  depolarizing_error?: number;
+  seed?: number;
+}): Promise<BellStateResponse> {
+  const res = await fetch(`${API_BASE_URL}/api/entanglement/bell-state`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: 'Bell-state simulation failed' }));
+    throw new Error(err.detail || 'Bell-state simulation failed');
+  }
+  return res.json();
+}
+
+export async function runEntanglementVerification(payload: {
+  bell_state: string;
+  shots: number;
+  depolarizing_error?: number;
+  seed?: number;
+}): Promise<EntanglementVerificationResponse> {
+  const res = await fetch(`${API_BASE_URL}/api/entanglement/verify`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: 'Entanglement verification failed' }));
+    throw new Error(err.detail || 'Entanglement verification failed');
+  }
+  return res.json();
+}
+
+export async function runChshSimulation(payload: {
+  bell_state: string;
+  a_deg: number;
+  a_prime_deg: number;
+  b_deg: number;
+  b_prime_deg: number;
+  shots: number;
+  depolarizing_error?: number;
+  seed?: number;
+}): Promise<ChshAnalysisResponse> {
+  const res = await fetch(`${API_BASE_URL}/api/entanglement/chsh`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: 'CHSH simulation failed' }));
+    throw new Error(err.detail || 'CHSH simulation failed');
+  }
+  return res.json();
+}
+
+export async function runSatelliteEntanglementSimulation(payload: {
+  bell_state: string;
+  satellite: string;
+  distance_km: number;
+  has_relay: boolean;
+  relay_altitude_km: number;
+  pointing_error_urad: number;
+  turbulence: string;
+  visibility_km: number;
+  shots: number;
+  relay_efficiency?: number;
+  relay_aperture_m?: number;
+  pair_rate_hz?: number;
+  detector_efficiency?: number;
+  dark_count_rate?: number;
+  background_noise?: number;
+  coincidence_window_ns?: number;
+  optical_alignment_error?: number;
+  seed?: number;
+}): Promise<SatelliteEntanglementResponse> {
+  const res = await fetch(`${API_BASE_URL}/api/entanglement/satellite-distribution`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: 'Satellite entanglement simulation failed' }));
+    throw new Error(err.detail || 'Satellite entanglement simulation failed');
+  }
+  return res.json();
+}
+
+export async function runAllEntanglementSimulations(
+  payload: EntanglementConfig & { seed?: number }
+): Promise<RunAllEntanglementResponse> {
+  const res = await fetch(`${API_BASE_URL}/api/entanglement/run-all`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: 'Entanglement suite simulation failed' }));
+    throw new Error(err.detail || 'Entanglement suite simulation failed');
   }
   return res.json();
 }

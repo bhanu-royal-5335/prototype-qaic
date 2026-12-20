@@ -66,65 +66,74 @@ export const ThreeParamSyndromePanel: React.FC<Props> = ({ parameters }) => {
   };
 
   return (
-    <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs p-6 space-y-5">
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+    <div className="bg-white rounded-2xl border border-slate-200 p-6 space-y-5">
+      <div className="flex flex-col gap-4">
         <div>
-          <div className="flex items-center gap-2">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-cyan-700 bg-cyan-50 px-2.5 py-0.5 rounded-full border border-cyan-200">
-              9-Qubit One-Hot &amp; Error Reconciliation
-            </span>
-            <span className="text-[10px] font-mono font-semibold text-slate-600 bg-slate-100 px-2.5 py-0.5 rounded-full border border-slate-200">
-              3 Params × 3 Choices (27 Configs) + Hamming(7,4)
-            </span>
-          </div>
-          <h2 className="text-lg font-bold text-slate-900 mt-1.5">
-            3-Parameter QAOA Selection &amp; Syndrome Decoding
+          <h2 className="text-base font-bold text-slate-900">
+            Try Quantum Optimizer &amp; Error Correction
           </h2>
           <p className="text-xs text-slate-500 mt-0.5">
-            Optimizes Beam Divergence (θ<sub>b</sub>), Pointing Mode (Mode A/B/C), and Detector Gate Width (0.5/1.0/1.5 ns) over a two-hop LEO→HAP→Ground link, then compares Classical vs QAOA syndrome decoding using public (H, d) only.
+            Step 1 finds the best 3-parameter link setup (Beam Divergence, Pointing Mode, Gate Width — 27 choices on 9 qubits). Step 2 tests Hamming(7,4) error correction using public (H, d) only.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <label className="flex items-center gap-1.5 text-[11px] font-medium text-slate-600 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5">
-            <span>p =</span>
-            <select
-              value={layers}
-              onChange={(e) => setLayers(Number(e.target.value))}
-              className="bg-transparent font-mono font-bold text-slate-800 outline-none"
-            >
-              {[1, 2, 3].map((v) => (
-                <option key={v} value={v}>{v}</option>
-              ))}
-            </select>
-          </label>
-          <button
-            onClick={handleRunPhase1}
-            disabled={loadingP1}
-            className="px-3.5 py-2 rounded-xl text-xs font-bold bg-cyan-600 hover:bg-cyan-700 disabled:opacity-50 text-white flex items-center gap-1.5 transition-colors shadow-sm cursor-pointer"
-          >
-            <Cpu className="w-3.5 h-3.5" />
-            <span>{loadingP1 ? 'Running 9Q QAOA...' : 'Run 3-Param QAOA'}</span>
-          </button>
-          <label className="flex items-center gap-1.5 text-[11px] font-medium text-slate-600 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5">
-            <span>Blocks:</span>
-            <input
-              type="number"
-              min={1}
-              max={50}
-              value={numBlocks}
-              onChange={(e) => setNumBlocks(Math.max(1, Math.min(50, Number(e.target.value) || 1)))}
-              className="w-10 bg-transparent font-mono font-bold text-slate-800 outline-none"
-            />
-          </label>
-          <button
-            onClick={handleRunSyndrome}
-            disabled={loadingSyn}
-            className="px-3.5 py-2 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white flex items-center gap-1.5 transition-colors shadow-sm cursor-pointer"
-          >
-            <Play className="w-3.5 h-3.5" />
-            <span>{loadingSyn ? 'Decoding...' : 'Run Syndrome Decoder'}</span>
-          </button>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div className="rounded-xl bg-slate-50 p-4 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <div className="text-xs font-bold text-slate-900">Step 1: Find Best Settings (9-Qubit QAOA)</div>
+              <div className="text-[11px] text-slate-500">Compare Classical vs Qiskit QAOA</div>
+            </div>
+            <div className="flex items-center gap-2">
+              <label className="flex items-center gap-1.5 text-xs text-slate-600 bg-white border border-slate-200 rounded-lg px-2.5 py-1.5">
+                <span>p =</span>
+                <select
+                  value={layers}
+                  onChange={(e) => setLayers(Number(e.target.value))}
+                  className="bg-transparent font-mono font-bold text-slate-800 outline-none"
+                >
+                  {[1, 2, 3].map((v) => (
+                    <option key={v} value={v}>{v}</option>
+                  ))}
+                </select>
+              </label>
+              <button
+                onClick={handleRunPhase1}
+                disabled={loadingP1}
+                className="px-4 py-2 rounded-xl text-xs font-semibold bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white flex items-center gap-1.5 transition-colors cursor-pointer"
+              >
+                <Cpu className="w-3.5 h-3.5" />
+                <span>{loadingP1 ? 'Running...' : 'Run 3-Param QAOA'}</span>
+              </button>
+            </div>
+          </div>
+
+          <div className="rounded-xl bg-slate-50 p-4 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <div className="text-xs font-bold text-slate-900">Step 2: Fix Key Errors (Hamming 7,4)</div>
+              <div className="text-[11px] text-slate-500">Classical min-weight vs QAOA decoder</div>
+            </div>
+            <div className="flex items-center gap-2">
+              <label className="flex items-center gap-1.5 text-xs text-slate-600 bg-white border border-slate-200 rounded-lg px-2.5 py-1.5">
+                <span>Blocks:</span>
+                <input
+                  type="number"
+                  min={1}
+                  max={50}
+                  value={numBlocks}
+                  onChange={(e) => setNumBlocks(Math.max(1, Math.min(50, Number(e.target.value) || 1)))}
+                  className="w-10 bg-transparent font-mono font-bold text-slate-800 outline-none"
+                />
+              </label>
+              <button
+                onClick={handleRunSyndrome}
+                disabled={loadingSyn}
+                className="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-900 disabled:opacity-50 text-white flex items-center gap-1.5 transition-colors cursor-pointer"
+              >
+                <Play className="w-3.5 h-3.5" />
+                <span>{loadingSyn ? 'Decoding...' : 'Run Error Decoder'}</span>
+              </button>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -138,7 +147,7 @@ export const ThreeParamSyndromePanel: React.FC<Props> = ({ parameters }) => {
       {phase1 && (
         <div className="space-y-3">
           <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-600 bg-slate-50 border border-slate-200/80 rounded-xl px-3.5 py-2">
-            <Layers className="w-3.5 h-3.5 text-cyan-600" />
+            <Layers className="w-3.5 h-3.5 text-blue-600" />
             <span>Hop 1: <strong className="font-mono">{phase1.channel_geometry.hop1_distance_km.toFixed(0)} km</strong></span>
             <span>Hop 2: <strong className="font-mono">{phase1.channel_geometry.hop2_distance_km.toFixed(1)} km</strong></span>
             <span>QUBO rank: <strong className="font-mono">{phase1.problem.qubo_model_rank}</strong></span>

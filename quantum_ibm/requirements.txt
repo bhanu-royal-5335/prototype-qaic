@@ -1,0 +1,30 @@
+# QuantumSim IBM Quantum - Requirements
+# ======================================
+
+# Core Qiskit
+qiskit[visualization]>=1.0.0
+qiskit-ibm-runtime>=0.20.0
+qiskit-aer>=0.13.0
+
+# Scientific computing
+numpy>=1.24.0
+scipy>=1.10.0
+matplotlib>=3.7.0
+
+# Interactive visualizations
+plotly>=5.15.0
+
+# Data handling
+pandas>=2.0.0
+
+# Optional: for advanced ML features
+scikit-learn>=1.3.0
+
+# Optional: for Jupyter integration
+ipywidgets>=8.0.0
+jupyter>=1.0.0
+
+# Development
+pytest>=7.0.0
+black>=23.0.0
+ruff>=0.1.0
